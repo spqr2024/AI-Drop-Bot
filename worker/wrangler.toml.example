@@ -1,0 +1,14 @@
+# Example only: the original deployment was done by pasting worker.js into the Cloudflare dashboard.
+name = "aidrop-bot"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aidrop"
+database_id = "<your-d1-database-id>"
+
+[vars]
+OWNER_ID = "<your telegram user id>"
+REPO = "<github-user>/<repo>"
+# Secrets (wrangler secret put ...): BOT_TOKEN, GH_PAT, WEBHOOK_SECRET, QUEUE_SECRET

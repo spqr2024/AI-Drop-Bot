@@ -1,0 +1,80 @@
+name: AI Drop
+
+on:
+  schedule:
+    # Резервный cron GitHub (он запускается с опозданием на часы или пропускается). Основной запуск — внешний
+    # cron-job.org через workflow_dispatch каждый час. Лишние запуски безопасны: слоты защищены ключами в state.json.
+    - cron: "17 6,10,14,17 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto | collect | publish | poll | preview | imagecheck | status | llmcheck | telegramcheck | queuecheck | sourcescheck | selfcheck | setwebhook | delwebhook"
+        default: "auto"
+      dry_run:
+        description: "true — не публиковать, только показать пост в логе"
+        default: "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aidrop
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          ADMIN_CHAT_ID: ${{ secrets.ADMIN_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          LLM_ORDER: ${{ vars.LLM_ORDER }}
+          IMAGE_MODE: ${{ vars.IMAGE_MODE }}
+          POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
+          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          QUEUE_SECRET: ${{ secrets.QUEUE_SECRET }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          MODE_IN: ${{ github.event.inputs.mode || 'auto' }}
+          DRY_IN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          MODE="$MODE_IN"      # через окружение, а не подстановкой в скрипт: исключает внедрение команд через поле запуска
+          DRY="$DRY_IN"
+          if [ "$MODE" = "status" ]; then python -m aidrop status
+          elif [ "$MODE" = "preview" ]; then python -m aidrop preview
+          elif [ "$MODE" = "imagecheck" ]; then python -m aidrop imagecheck
+          elif [ "$MODE" = "llmcheck" ]; then python -m aidrop llmcheck
+          elif [ "$MODE" = "telegramcheck" ]; then python -m aidrop telegramcheck
+          elif [ "$MODE" = "queuecheck" ]; then python -m aidrop queuecheck
+          elif [ "$MODE" = "sourcescheck" ]; then python -m aidrop sourcescheck
+          elif [ "$MODE" = "selfcheck" ]; then python -m aidrop selfcheck
+          elif [ "$MODE" = "setwebhook" ]; then python -m aidrop setwebhook
+          elif [ "$MODE" = "delwebhook" ]; then python -m aidrop delwebhook
+          elif [ "$DRY" = "true" ]; then python -m aidrop "$MODE" --dry-run
+          else python -m aidrop "$MODE"; fi
+      # preview сохраняет в состояние только список уже показанных материалов (preview_seen), поэтому коммитим его
+      # даже при dry_run=true; остальные диагностические режимы и dry-run состояние не сохраняют.
+      - name: Save state
+        if: always() && (github.event.inputs.mode == 'preview' || (github.event.inputs.dry_run != 'true' && !contains(fromJSON('["llmcheck","telegramcheck","queuecheck","sourcescheck","selfcheck","setwebhook","delwebhook","status","imagecheck"]'), github.event.inputs.mode)))
+        run: |
+          git config user.name "aidrop-bot"
+          git config user.email "aidrop-bot@users.noreply.github.com"
+          git add -A -- data || true
+          if ! git diff --cached --quiet; then
+            git commit -m "state: update [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push
+          fi

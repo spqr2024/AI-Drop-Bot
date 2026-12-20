@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Drop Bot: an autonomous Telegram publishing bot with fact-checking guardrails</title>
+<meta name="description" content="Python, LLM pipeline with deterministic fact checks, Telegram bot, Cloudflare Worker, GitHub Actions. Runs on free tiers.">
+<style>
+  :root { --bg:#0f1320; --card:#1a2033; --tx:#f2f4f8; --dim:#9aa4b8; --or:#ff7a1a; --te:#20c9be; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f7fb; --card:#fff; --tx:#151a2b; --dim:#566078; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:40px 20px 80px; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 12px; }
+  h2 { margin:44px 0 12px; font-size:1.35rem; color:var(--or); }
+  p, li { color:var(--dim); } strong { color:var(--tx); }
+  .lead { font-size:1.15rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid color-mix(in srgb, var(--te) 40%, transparent); border-radius:14px; padding:16px 18px; }
+  .card h3 { margin:0 0 6px; font-size:1.05rem; color:var(--tx); } .card p { margin:0; font-size:.95rem; }
+  img { max-width:100%; height:auto; border-radius:14px; display:block; }
+  pre { background:var(--card); color:var(--tx); padding:16px; border-radius:12px; overflow-x:auto; font-size:.85rem; line-height:1.5; }
+  a.btn { display:inline-block; margin:8px 10px 0 0; padding:10px 18px; border-radius:10px; background:var(--or); color:#111; font-weight:700; text-decoration:none; }
+  a.btn.alt { background:transparent; border:2px solid var(--te); color:var(--tx); }
+  footer { margin-top:56px; font-size:.9rem; color:var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI Drop Bot</h1>
+  <p class="lead"><strong>An autonomous Telegram publishing bot with a human in the loop.</strong> It finds AI news and developer tools, writes posts with an LLM,
+  <strong>fact-checks them in code before anything is published</strong>, and sends a draft to the owner, who publishes with one tap.
+  It runs on free tiers with no server to maintain.</p>
+  <a class="btn" id="repo" href="#">Source code</a><a class="btn alt" id="eng" href="#">Engineering notes</a>
+
+  <h2>Highlights</h2>
+  <div class="grid">
+    <div class="card"><h3>Guardrails before the LLM</h3><p>Every number and product name in a post must exist in the source. Language, length and link liveness are checked in code. The LLM fact-check comes last.</p></div>
+    <div class="card"><h3>Self-repairing drafts</h3><p>Style problems (no emoji, wrong language, too long) trigger an automatic rewrite pass before the owner sees the draft.</p></div>
+    <div class="card"><h3>Roundups that cannot invent links</h3><p>"Best MCP servers" reads several sources and returns one link per item, mapped from the found materials, never typed by the model.</p></div>
+    <div class="card"><h3>Free-tier resilience</h3><p>Two LLM providers with failover and cooldown. When both are limited, the owner is told which one, why, and when to retry.</p></div>
+    <div class="card"><h3>Responsive without a server</h3><p>Telegram webhook, Cloudflare Worker, D1 queue and GitHub Actions give instant menus and at-least-once update handling.</p></div>
+    <div class="card"><h3>Tested offline</h3><p>250 Python tests and 11 Worker tests run with no network and no keys, plus a live <code>selfcheck</code> mode for the real services.</p></div>
+  </div>
+
+  <h2>Architecture</h2>
+  <img src="architecture.svg" alt="Architecture diagram: content pipeline on GitHub Actions, control plane through Cloudflare Worker and D1 queue, LLM layer with failover">
+
+  <h2>Try it in one command</h2>
+  <pre>pip install -r requirements.txt
+python examples/demo.py   # production code path, scripted fake LLM, no network</pre>
+
+  <h2>Skills demonstrated</h2>
+  <p>Python automation and API integration, LLM pipelines with deterministic guardrails, Telegram bots, serverless on Cloudflare Workers and D1,
+  scheduled and idempotent jobs, resilient handling of rate limits, testing of non-deterministic systems, CI.</p>
+
+  <footer>MIT licensed. Prompts, log lines and code comments are in Russian because the channel it serves is Russian-speaking; the bot also has an English mode.</footer>
+</main>
+<script>
+  // Project Pages live at https://USER.github.io/REPO/ : derive the repository link from the address, so nothing is hard-coded.
+  (function () {
+    var user = location.hostname.split(".")[0], repo = location.pathname.split("/")[1];
+    var ok = /github\.io$/.test(location.hostname) && repo;
+    ["repo", "eng"].forEach(function (id) {
+      var a = document.getElementById(id);
+      if (ok) a.href = "https://github.com/" + user + "/" + repo + (id === "eng" ? "/blob/main/docs/ENGINEERING.md" : "");
+      else a.style.display = "none";
+    });
+  })();
+</script>
+</body>
+</html>
